@@ -23,7 +23,7 @@
   - Enhance trail effect when speed boost is active (more particles or larger size)
   - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5_
 
-- [ ] 4. Add explosion effect on red square collision
+- [x] 4. Add explosion effect on red square collision
 
   - Implement explosion particle generator in ParticleSystem (createExplosion method)
   - Trigger explosion at collision point when car hits red square
@@ -31,7 +31,7 @@
   - Configure particles with outward velocity and 500-800ms lifetime
   - _Requirements: 3.1, 3.2_
 
-- [ ] 5. Add sparkle effect on green circle collection
+- [x] 5. Add sparkle effect on green circle collection
 
   - Implement sparkle particle generator in ParticleSystem (createSparkles method)
   - Trigger sparkles at collection point when car collects green circle
@@ -39,7 +39,7 @@
   - Configure particles with upward velocity and 400-600ms lifetime
   - _Requirements: 4.1, 4.2, 4.5_
 
-- [ ] 6. Implement score persistence with localStorage
+- [x] 6. Implement score persistence with localStorage
 
   - Create ScoreManager module with saveScore, getHighScore, and isNewHighScore methods
   - Save final score to localStorage when game ends
@@ -49,7 +49,7 @@
   - Display high score on UI (add to HTML/canvas overlay)
   - _Requirements: 5.1, 5.2, 5.3, 5.5_
 
-- [ ] 7. Add confetti celebration for new high scores
+- [x] 7. Add confetti celebration for new high scores
   - Implement confetti particle generator in ParticleSystem (createConfetti method)
   - Trigger confetti effect when final score exceeds previous high score
   - Create 50-80 colorful particles spawning across top of screen

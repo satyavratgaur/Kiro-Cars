@@ -1,6 +1,7 @@
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
 const scoreDisplay = document.getElementById('score');
+const highScoreDisplay = document.getElementById('highScore');
 
 // Game constants
 const CANVAS_WIDTH = canvas.width;
@@ -16,7 +17,7 @@ const SPAWN_DISTANCE = 360; // Distance between snacks (0.8x the previous gap)
 const SPEED_INCREASE_INTERVAL = 3000; // 3 seconds
 
 // Game state
-let gameState = 'start'; // 'start', 'playing', 'gameOver'
+let gameState = 'start'; // 'start', 'playing', 'exploding', 'gameOver'
 let score = 0;
 let currentLane = 'left'; // 'left' or 'right'
 let targetLane = 'left';
@@ -32,6 +33,8 @@ let gameStartTime = 0;
 let lastSpeedIncreaseTime = 0;
 let isSpeedBoosting = false;
 const SPEED_BOOST_MULTIPLIER = 1.5;
+let explosionStartTime = 0;
+const EXPLOSION_DURATION = 800; // Wait for explosion to complete (max lifetime)
 
 // Load Kiro logo
 const kiroImage = new Image();
@@ -39,7 +42,19 @@ kiroImage.src = 'Kiro Logo.png';
 
 // Particle System
 class Particle {
-  constructor(x, y, vx, vy, color, size, lifetime, fadeRate) {
+  constructor(
+    x,
+    y,
+    vx,
+    vy,
+    color,
+    size,
+    lifetime,
+    fadeRate,
+    gravity = 0,
+    rotation = 0,
+    rotationSpeed = 0
+  ) {
     this.x = x;
     this.y = y;
     this.vx = vx;
@@ -50,11 +65,25 @@ class Particle {
     this.age = 0;
     this.lifetime = lifetime;
     this.fadeRate = fadeRate;
+    this.gravity = gravity;
+    this.rotation = rotation;
+    this.rotationSpeed = rotationSpeed;
   }
 
   update(deltaTime) {
     this.x += this.vx;
     this.y += this.vy;
+
+    // Apply gravity if present
+    if (this.gravity !== 0) {
+      this.vy += this.gravity;
+    }
+
+    // Apply rotation if present
+    if (this.rotationSpeed !== 0) {
+      this.rotation += this.rotationSpeed;
+    }
+
     this.age += deltaTime;
     this.opacity = Math.max(0, 1 - this.age / this.lifetime);
   }
@@ -65,9 +94,18 @@ class Particle {
     ctx.save();
     ctx.globalAlpha = this.opacity;
     ctx.fillStyle = this.color;
-    ctx.beginPath();
-    ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
-    ctx.fill();
+
+    // Apply rotation if present
+    if (this.rotation !== 0) {
+      ctx.translate(this.x, this.y);
+      ctx.rotate(this.rotation);
+      ctx.fillRect(-this.size / 2, -this.size / 2, this.size, this.size);
+    } else {
+      ctx.beginPath();
+      ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
     ctx.restore();
   }
 
@@ -204,6 +242,9 @@ class ParticleSystem {
       const size = 4 + Math.random() * 4; // Size 4-8
       const lifetime = 2000 + Math.random() * 1000; // 2000-3000ms
       const fadeRate = 1 / lifetime;
+      const gravity = 0.1; // Gravity acceleration
+      const rotation = Math.random() * Math.PI * 2; // Random initial rotation
+      const rotationSpeed = (Math.random() - 0.5) * 0.2; // Random rotation speed
 
       const particle = new Particle(
         x,
@@ -213,7 +254,10 @@ class ParticleSystem {
         color,
         size,
         lifetime,
-        fadeRate
+        fadeRate,
+        gravity,
+        rotation,
+        rotationSpeed
       );
       this.addParticle(particle);
     }
@@ -222,6 +266,57 @@ class ParticleSystem {
 
 // Initialize particle system
 const particleSystem = new ParticleSystem();
+
+// Score Manager Module
+const ScoreManager = {
+  STORAGE_KEY: 'kiroCarHighScore',
+
+  saveScore(score) {
+    try {
+      localStorage.setItem(this.STORAGE_KEY, score.toString());
+      return true;
+    } catch (e) {
+      // Handle quota exceeded or disabled localStorage
+      console.warn('Failed to save score to localStorage:', e);
+      return false;
+    }
+  },
+
+  getHighScore() {
+    try {
+      const highScore = localStorage.getItem(this.STORAGE_KEY);
+      if (highScore === null) {
+        return 0;
+      }
+      const parsed = parseInt(highScore, 10);
+      // Validate that it's a valid number
+      if (isNaN(parsed) || parsed < 0) {
+        return 0;
+      }
+      return parsed;
+    } catch (e) {
+      // Handle disabled localStorage
+      console.warn('Failed to load high score from localStorage:', e);
+      return 0;
+    }
+  },
+
+  isNewHighScore(score) {
+    return score > this.getHighScore();
+  },
+
+  updateHighScore(score) {
+    if (this.isNewHighScore(score)) {
+      this.saveScore(score);
+      return true;
+    }
+    return false;
+  },
+};
+
+// Track high score - start at 0 each session
+let highScore = 0;
+let isNewHighScore = false;
 
 // Game objects
 class Snack {
@@ -351,6 +446,8 @@ function restartGame() {
   baseSpeed = 2.5;
   currentSpeed = baseSpeed;
   isSpeedBoosting = false;
+  explosionStartTime = 0;
+  isNewHighScore = false;
   lastSpawnY = SPAWN_DISTANCE; // Start ready to spawn immediately
   gameStartTime = Date.now();
   lastSpeedIncreaseTime = gameStartTime;
@@ -359,6 +456,10 @@ function restartGame() {
 
 function updateScore() {
   scoreDisplay.textContent = `Score: ${score}`;
+}
+
+function updateHighScoreDisplay() {
+  highScoreDisplay.textContent = `High Score: ${highScore}`;
 }
 
 function spawnSnack() {
@@ -443,32 +544,65 @@ function drawGameOverScreen() {
   ctx.fillStyle = 'rgba(10, 10, 10, 0.8)';
   ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
 
+  // Display "New High Score!" if this is a new high score
+  if (isNewHighScore) {
+    ctx.fillStyle = '#790ECB';
+    ctx.font = 'bold 40px Arial';
+    ctx.textAlign = 'center';
+    ctx.fillText('New High Score!', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 - 60);
+  }
+
   ctx.fillStyle = '#FF0000';
   ctx.font = 'bold 36px Arial';
   ctx.textAlign = 'center';
-  ctx.fillText('Game Over!', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 - 40);
+  ctx.fillText('Game Over!', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 - 10);
 
   ctx.fillStyle = '#FFFFFF';
   ctx.font = '24px Arial';
   ctx.fillText(
     `Final Score: ${score}`,
     CANVAS_WIDTH / 2,
-    CANVAS_HEIGHT / 2 + 10
+    CANVAS_HEIGHT / 2 + 30
   );
 
   ctx.font = '18px Arial';
   ctx.fillText(
     'Press SPACE to restart',
     CANVAS_WIDTH / 2,
-    CANVAS_HEIGHT / 2 + 50
+    CANVAS_HEIGHT / 2 + 70
   );
 }
 
 function update() {
-  if (gameState !== 'playing') return;
-
   const currentTime = Date.now();
   const deltaTime = 16.67; // Assuming ~60fps
+
+  // Handle explosion state - wait for animation to complete
+  if (gameState === 'exploding') {
+    particleSystem.update(deltaTime);
+    if (currentTime - explosionStartTime >= EXPLOSION_DURATION) {
+      gameState = 'gameOver';
+      // Check for new high score and trigger confetti
+      if (score > highScore) {
+        isNewHighScore = true;
+        highScore = score;
+        updateHighScoreDisplay();
+        ScoreManager.updateHighScore(score);
+        particleSystem.createConfetti();
+      } else {
+        isNewHighScore = false;
+      }
+    }
+    return;
+  }
+
+  // Update particles during game over (for confetti animation)
+  if (gameState === 'gameOver') {
+    particleSystem.update(deltaTime);
+    return;
+  }
+
+  if (gameState !== 'playing') return;
 
   // Update last spawn position
   lastSpawnY += currentSpeed;
@@ -518,16 +652,32 @@ function update() {
         score += 1;
         updateScore();
         snack.collected = true;
+        // Trigger sparkle effect at collection point
+        particleSystem.createSparkles(snack.x, snack.y);
         snacks.splice(i, 1);
       } else {
-        gameState = 'gameOver';
+        // Trigger explosion effect at collision point
+        particleSystem.createExplosion(snack.x, snack.y);
+        gameState = 'exploding';
+        explosionStartTime = Date.now();
       }
     }
 
     // Check if snack is off screen
     if (snack.isOffScreen()) {
       if (snack.type === 'green' && !snack.collected) {
-        gameState = 'gameOver'; // Missed a green circle
+        // Missed a green circle - go directly to game over (no explosion)
+        gameState = 'gameOver';
+        // Check for new high score and trigger confetti
+        if (score > highScore) {
+          isNewHighScore = true;
+          highScore = score;
+          updateHighScoreDisplay();
+          ScoreManager.updateHighScore(score);
+          particleSystem.createConfetti();
+        } else {
+          isNewHighScore = false;
+        }
       }
       snacks.splice(i, 1);
     }
@@ -572,6 +722,10 @@ function gameLoop() {
   draw();
   requestAnimationFrame(gameLoop);
 }
+
+// Initialize high score from localStorage on page load
+highScore = ScoreManager.getHighScore();
+updateHighScoreDisplay();
 
 // Start the game loop
 gameLoop();
