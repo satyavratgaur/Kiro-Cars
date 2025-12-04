@@ -25,33 +25,47 @@
       };
     </script>
   </head>
-  <body class="bg-black-900 flex items-center justify-center min-h-screen">
-    <div class="text-center">
-      <h1 class="text-4xl font-bold text-purple-500 mb-4">Kiro Cars</h1>
-      <div class="relative">
-        <canvas
-          id="gameCanvas"
-          width="400"
-          height="600"
-          class="border-4 border-purple-500 rounded-lg"
-        ></canvas>
-        <div
-          id="score"
-          class="absolute top-4 left-4 text-white text-2xl font-bold bg-prey-750 px-4 py-2 rounded"
-        >
-          Score: 0
-        </div>
-        <div
-          id="highScore"
-          class="absolute top-4 right-4 text-purple-300 text-xl font-bold bg-prey-750 px-4 py-2 rounded"
-        >
-          High Score: 0
-        </div>
+  <body class="bg-black-900 m-0 p-0 overflow-hidden">
+    <div
+      class="relative w-screen h-screen flex items-center justify-center"
+      style="padding: calc(100vh / 20) 0"
+    >
+      <canvas id="gameCanvas" class="border-4 border-purple-500"></canvas>
+      <div
+        id="score"
+        class="absolute text-white text-3xl font-bold bg-prey-750 px-6 py-3 rounded z-10"
+        style="top: calc(100vh / 20 + 1rem); left: 1rem"
+      >
+        Score: 0
       </div>
-      <p class="text-prey-300 mt-4">
-        Use LEFT/RIGHT arrow keys or A/D to switch lanes
-      </p>
+      <div
+        id="highScore"
+        class="absolute text-purple-300 text-2xl font-bold bg-prey-750 px-6 py-3 rounded z-10"
+        style="top: calc(100vh / 20 + 1rem); right: 1rem"
+      >
+        High Score: 0
+      </div>
+      <button
+        id="muteButton"
+        class="absolute bg-purple-500 hover:bg-purple-400 text-white font-bold py-3 px-6 rounded-lg transition-colors z-10"
+        style="bottom: calc(100vh / 20 + 1rem); right: 1rem"
+      >
+        🔊 Mute Music
+      </button>
     </div>
+
+    <!-- Background Music -->
+    <audio id="backgroundMusic" loop>
+      <source src="Catch Up Whistle Loop.mp3" type="audio/mpeg" />
+      Your browser does not support the audio element.
+    </audio>
+
+    <!-- Game Over Sound Effect -->
+    <audio id="gameOverSound">
+      <source src="Game Over Sound Effect.mp3" type="audio/mpeg" />
+      Your browser does not support the audio element.
+    </audio>
+
     <script src="game.js"></script>
   </body>
 </html>

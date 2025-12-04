@@ -3,18 +3,64 @@ const ctx = canvas.getContext('2d');
 const scoreDisplay = document.getElementById('score');
 const highScoreDisplay = document.getElementById('highScore');
 
-// Game constants
-const CANVAS_WIDTH = canvas.width;
-const CANVAS_HEIGHT = canvas.height;
-const CAR_SIZE = CANVAS_WIDTH / 6;
-const SNACK_SIZE = CANVAS_WIDTH / 8;
-const CAR_Y = CANVAS_HEIGHT - CANVAS_HEIGHT / 6;
-const LANE_WIDTH = CANVAS_WIDTH / 2;
-const LEFT_LANE_X = LANE_WIDTH / 2;
-const RIGHT_LANE_X = LANE_WIDTH + LANE_WIDTH / 2;
+// Audio elements
+const backgroundMusic = document.getElementById('backgroundMusic');
+const gameOverSound = document.getElementById('gameOverSound');
+const muteButton = document.getElementById('muteButton');
+let isMusicMuted = false;
+
+// Set initial volume
+backgroundMusic.volume = 0.5; // 50% volume
+gameOverSound.volume = 0.7; // 70% volume for game over sound
+
+// Game constants (recalculate based on canvas size)
+let CANVAS_WIDTH = canvas.width;
+let CANVAS_HEIGHT = canvas.height;
+let CAR_SIZE = CANVAS_WIDTH / 6;
+let SNACK_SIZE = CANVAS_WIDTH / 8;
+let CAR_Y = CANVAS_HEIGHT - CANVAS_HEIGHT / 6;
+let LANE_WIDTH = CANVAS_WIDTH / 2;
+let LEFT_LANE_X = LANE_WIDTH / 2;
+let RIGHT_LANE_X = LANE_WIDTH + LANE_WIDTH / 2;
 const ANIMATION_DURATION = 100; // 0.1 seconds in ms
-const SPAWN_DISTANCE = 360; // Distance between snacks (0.8x the previous gap)
+let SPAWN_DISTANCE = CANVAS_HEIGHT * 0.6; // Distance between snacks (proportional to height)
 const SPEED_INCREASE_INTERVAL = 3000; // 3 seconds
+
+// Function to update game constants when canvas resizes
+function updateGameConstants() {
+  CANVAS_WIDTH = canvas.width;
+  CANVAS_HEIGHT = canvas.height;
+  CAR_SIZE = CANVAS_WIDTH / 6;
+  SNACK_SIZE = CANVAS_WIDTH / 8;
+  CAR_Y = CANVAS_HEIGHT - CANVAS_HEIGHT / 6;
+  LANE_WIDTH = CANVAS_WIDTH / 2;
+  LEFT_LANE_X = LANE_WIDTH / 2;
+  RIGHT_LANE_X = LANE_WIDTH + LANE_WIDTH / 2;
+  SPAWN_DISTANCE = CANVAS_HEIGHT * 0.6;
+}
+
+// Set canvas to fill screen height and proportional width (with spacing)
+function resizeCanvas() {
+  const screenHeight = window.innerHeight;
+  const screenWidth = window.innerWidth;
+
+  // Leave 1/20 space from top and bottom
+  const spacing = screenHeight / 20;
+  const availableHeight = screenHeight - spacing * 2;
+
+  // Make canvas fill available height, with width proportional (about 60% of height for a nice road width)
+  canvas.height = availableHeight;
+  canvas.width = Math.min(screenWidth, availableHeight * 0.6);
+
+  // Update game constants after resize
+  updateGameConstants();
+}
+
+// Initial resize
+resizeCanvas();
+
+// Resize on window resize
+window.addEventListener('resize', resizeCanvas);
 
 // Game state
 let gameState = 'start'; // 'start', 'playing', 'exploding', 'gameOver'
@@ -408,6 +454,19 @@ canvas.addEventListener('click', () => {
   }
 });
 
+// Mute button handler
+muteButton.addEventListener('click', () => {
+  isMusicMuted = !isMusicMuted;
+  backgroundMusic.muted = isMusicMuted;
+  gameOverSound.muted = isMusicMuted;
+
+  if (isMusicMuted) {
+    muteButton.textContent = '🔇 Unmute Music';
+  } else {
+    muteButton.textContent = '🔊 Mute Music';
+  }
+});
+
 function switchLane(lane) {
   if (lane !== currentLane) {
     targetLane = lane;
@@ -431,6 +490,11 @@ function startGame() {
   lastSpawnY = SPAWN_DISTANCE; // Start ready to spawn immediately
   gameStartTime = Date.now();
   lastSpeedIncreaseTime = gameStartTime;
+
+  // Start background music
+  backgroundMusic.play().catch((err) => {
+    console.log('Audio playback failed:', err);
+  });
 }
 
 function restartGame() {
@@ -452,6 +516,12 @@ function restartGame() {
   gameStartTime = Date.now();
   lastSpeedIncreaseTime = gameStartTime;
   updateScore();
+
+  // Restart background music
+  backgroundMusic.currentTime = 0;
+  backgroundMusic.play().catch((err) => {
+    console.log('Audio playback failed:', err);
+  });
 }
 
 function updateScore() {
@@ -526,50 +596,103 @@ function easeInOutQuad(t) {
 }
 
 function drawStartScreen() {
-  ctx.fillStyle = 'rgba(10, 10, 10, 0.8)';
+  ctx.fillStyle = 'rgba(10, 10, 10, 0.9)';
   ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
 
+  // Title
   ctx.fillStyle = '#790ECB';
-  ctx.font = 'bold 36px Arial';
+  ctx.font = 'bold 64px Arial';
   ctx.textAlign = 'center';
-  ctx.fillText('Kiro Cars', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 - 40);
+  ctx.fillText('Kiro Cars', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 - 120);
+
+  // Instructions
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = '24px Arial';
+  ctx.fillText('How to Play:', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 - 40);
+
+  ctx.font = '20px Arial';
+  ctx.fillStyle = '#00FF00';
+  ctx.fillText('🟢 Collect green circles', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2);
+
+  ctx.fillStyle = '#FF0000';
+  ctx.fillText(
+    '🟥 Avoid red squares',
+    CANVAS_WIDTH / 2,
+    CANVAS_HEIGHT / 2 + 35
+  );
 
   ctx.fillStyle = '#FFFFFF';
-  ctx.font = '20px Arial';
-  ctx.fillText('Press SPACE', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 20);
-  ctx.fillText('or click to start!', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 50);
+  ctx.font = '22px Arial';
+  ctx.fillText(
+    'Use ← → arrow keys to move',
+    CANVAS_WIDTH / 2,
+    CANVAS_HEIGHT / 2 + 85
+  );
+
+  // Start prompt
+  ctx.fillStyle = '#790ECB';
+  ctx.font = 'bold 28px Arial';
+  ctx.fillText(
+    'Press SPACEBAR to Start',
+    CANVAS_WIDTH / 2,
+    CANVAS_HEIGHT / 2 + 150
+  );
 }
 
 function drawGameOverScreen() {
-  ctx.fillStyle = 'rgba(10, 10, 10, 0.8)';
+  ctx.fillStyle = 'rgba(10, 10, 10, 0.9)';
   ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+  // Title
+  ctx.fillStyle = '#790ECB';
+  ctx.font = 'bold 64px Arial';
+  ctx.textAlign = 'center';
+  ctx.fillText('Kiro Cars', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 - 140);
 
   // Display "New High Score!" if this is a new high score
   if (isNewHighScore) {
-    ctx.fillStyle = '#790ECB';
-    ctx.font = 'bold 40px Arial';
-    ctx.textAlign = 'center';
-    ctx.fillText('New High Score!', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 - 60);
+    ctx.fillStyle = '#FFD700';
+    ctx.font = 'bold 48px Arial';
+    ctx.fillText(
+      '🎉 New High Score! 🎉',
+      CANVAS_WIDTH / 2,
+      CANVAS_HEIGHT / 2 - 70
+    );
   }
 
   ctx.fillStyle = '#FF0000';
-  ctx.font = 'bold 36px Arial';
-  ctx.textAlign = 'center';
+  ctx.font = 'bold 48px Arial';
   ctx.fillText('Game Over!', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 - 10);
 
   ctx.fillStyle = '#FFFFFF';
-  ctx.font = '24px Arial';
+  ctx.font = '32px Arial';
   ctx.fillText(
     `Final Score: ${score}`,
     CANVAS_WIDTH / 2,
-    CANVAS_HEIGHT / 2 + 30
+    CANVAS_HEIGHT / 2 + 50
   );
 
-  ctx.font = '18px Arial';
+  // Instructions reminder
+  ctx.font = '20px Arial';
+  ctx.fillStyle = '#8A8A8A';
   ctx.fillText(
-    'Press SPACE to restart',
+    'Collect 🟢 green circles',
     CANVAS_WIDTH / 2,
-    CANVAS_HEIGHT / 2 + 70
+    CANVAS_HEIGHT / 2 + 100
+  );
+  ctx.fillText(
+    'Avoid 🟥 red squares',
+    CANVAS_WIDTH / 2,
+    CANVAS_HEIGHT / 2 + 130
+  );
+
+  // Restart prompt
+  ctx.fillStyle = '#790ECB';
+  ctx.font = 'bold 28px Arial';
+  ctx.fillText(
+    'Press SPACEBAR to Restart',
+    CANVAS_WIDTH / 2,
+    CANVAS_HEIGHT / 2 + 180
   );
 }
 
@@ -660,6 +783,12 @@ function update() {
         particleSystem.createExplosion(snack.x, snack.y);
         gameState = 'exploding';
         explosionStartTime = Date.now();
+        // Stop background music and play game over sound immediately
+        backgroundMusic.pause();
+        gameOverSound.currentTime = 0;
+        gameOverSound.play().catch((err) => {
+          console.log('Game over sound playback failed:', err);
+        });
       }
     }
 
@@ -668,6 +797,12 @@ function update() {
       if (snack.type === 'green' && !snack.collected) {
         // Missed a green circle - go directly to game over (no explosion)
         gameState = 'gameOver';
+        // Stop background music and play game over sound
+        backgroundMusic.pause();
+        gameOverSound.currentTime = 0;
+        gameOverSound.play().catch((err) => {
+          console.log('Game over sound playback failed:', err);
+        });
         // Check for new high score and trigger confetti
         if (score > highScore) {
           isNewHighScore = true;
