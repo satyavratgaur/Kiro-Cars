@@ -82,9 +82,7 @@ const SPEED_BOOST_MULTIPLIER = 1.5;
 let explosionStartTime = 0;
 const EXPLOSION_DURATION = 800; // Wait for explosion to complete (max lifetime)
 
-// Load Kiro logo
-const kiroImage = new Image();
-kiroImage.src = 'Kiro Logo.png';
+
 
 // Particle System
 class Particle {
@@ -315,7 +313,7 @@ const particleSystem = new ParticleSystem();
 
 // Score Manager Module
 const ScoreManager = {
-  STORAGE_KEY: 'kiroCarHighScore',
+  STORAGE_KEY: 'carLanesHighScore',
 
   saveScore(score) {
     try {
@@ -575,20 +573,43 @@ function drawCar() {
     carY = CAR_Y - forwardOffset;
   }
 
-  // Draw car (Kiro logo)
-  if (kiroImage.complete) {
-    ctx.drawImage(
-      kiroImage,
-      carX - CAR_SIZE / 2,
-      carY - CAR_SIZE / 2,
-      CAR_SIZE,
-      CAR_SIZE
-    );
-  } else {
-    // Fallback if image not loaded
-    ctx.fillStyle = '#790ECB';
-    ctx.fillRect(carX - CAR_SIZE / 2, carY - CAR_SIZE / 2, CAR_SIZE, CAR_SIZE);
-  }
+  // Draw car
+  drawCarSprite(carX, carY);
+}
+
+function drawCarSprite(x, y) {
+  const w = CAR_SIZE * 0.72;
+  const h = CAR_SIZE;
+  ctx.save();
+  // wheels
+  ctx.fillStyle = '#0A0A0A';
+  ctx.fillRect(x - w / 2 - 4, y - h * 0.34, 5, h * 0.22);
+  ctx.fillRect(x + w / 2 - 1, y - h * 0.34, 5, h * 0.22);
+  ctx.fillRect(x - w / 2 - 4, y + h * 0.12, 5, h * 0.22);
+  ctx.fillRect(x + w / 2 - 1, y + h * 0.12, 5, h * 0.22);
+  // body
+  ctx.fillStyle = '#790ECB';
+  roundRectPath(x - w / 2, y - h / 2, w, h, 10);
+  ctx.fill();
+  // windshield / roof
+  ctx.fillStyle = '#B87FF0';
+  roundRectPath(x - w * 0.32, y - h * 0.26, w * 0.64, h * 0.34, 6);
+  ctx.fill();
+  // headlights
+  ctx.fillStyle = '#FFD700';
+  ctx.fillRect(x - w * 0.32, y - h / 2 + 3, w * 0.18, 5);
+  ctx.fillRect(x + w * 0.14, y - h / 2 + 3, w * 0.18, 5);
+  ctx.restore();
+}
+
+function roundRectPath(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
 }
 
 function easeInOutQuad(t) {
@@ -603,7 +624,7 @@ function drawStartScreen() {
   ctx.fillStyle = '#790ECB';
   ctx.font = 'bold 64px Arial';
   ctx.textAlign = 'center';
-  ctx.fillText('Kiro Cars', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 - 120);
+  ctx.fillText('Car Lanes', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 - 120);
 
   // Instructions
   ctx.fillStyle = '#FFFFFF';
@@ -647,7 +668,7 @@ function drawGameOverScreen() {
   ctx.fillStyle = '#790ECB';
   ctx.font = 'bold 64px Arial';
   ctx.textAlign = 'center';
-  ctx.fillText('Kiro Cars', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 - 140);
+  ctx.fillText('Car Lanes', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 - 140);
 
   // Display "New High Score!" if this is a new high score
   if (isNewHighScore) {
